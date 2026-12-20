@@ -298,7 +298,8 @@ pub fn run() {
     {
         builder = builder.plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None));
     }
-    let app = builder
+    #[allow(unused_mut)]
+    let mut app = builder
         .manage(Mutex::new(Shell::default()))
         .manage(github::Session::default())
         .manage(push::Monitor::default())
@@ -322,8 +323,6 @@ pub fn run() {
             quit,
         ])
         .setup(move |app| {
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             #[cfg(windows)]
             if keep_launch_at_login {
                 use tauri_plugin_autostart::ManagerExt;
@@ -351,6 +350,10 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("Stoke failed to start");
+    // Before `run`, so it applies at launch, ahead of the windows: a window created while Stoke is
+    // still a regular app never appears over full-screen apps, even after the policy changes.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     app.run(|_, event| {
         // Hiding the flyout must never quit a tray app.
         if let RunEvent::ExitRequested { api, code: None, .. } = event {
